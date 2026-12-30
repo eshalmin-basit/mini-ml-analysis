@@ -69,6 +69,72 @@ def bars(rows, top, color="var(--focus)"):
         for k, (n, v) in enumerate(rows)) + "</div>"
 
 
+def predictions(r):
+    f = sorted(r["forecast"], key=lambda t: -t["estimate"])
+    top = f[0]
+    by = {t["topic"]: t for t in f}
+    assert top["topic"] == "Tutoring" and .6 <= top["p_top"] < .75, "The headline no longer matches the forecast"
+    assert by["Feedback"]["call"] == "Leaning up" and {t["topic"] for t in f if t["call"] == "Likely down"} == {"Academic integrity", "Privacy and safety"}
+    sc = {m["model"]: m for m in r["scores"]}
+    q = r["summary"]
+    past = r["replay_2026"]
+    right = sum((t["p_rise"] > .5) == (t["actual"] > t["last"]) for t in past)
+    inside = sum(t["low"] <= t["actual"] <= t["high"] for t in past)
+    x = lambda v: f"{min(100, v / 18 * 100):.2f}%"
+    cls = lambda c: "up" if "up" in c else "down" if "down" in c else "flat"
+    rows = "".join(
+        f'<button class="fc" data-t="{e(t["topic"])}" aria-pressed="{"true" if t is top else "false"}"><span>{e(t["topic"])}</span>'
+        f'<i><u style="left:{x(t["low"])};width:calc({x(t["high"])} - {x(t["low"])})"></u><s style="left:{x(t["last"])}"></s><b style="left:{x(t["estimate"])}"></b></i>'
+        f'<strong>{t["estimate"]:.1f}%</strong><em class="{cls(t["call"])}">{e(t["call"])}</em></button>' for t in f)
+    replay = "".join(
+        f'<tr><td>{e(t["topic"])}</td><td>{t["last"]:.1f}%</td><td>{t["estimate"]:.1f}%</td><td>{t["low"]:.1f}–{t["high"]:.1f}%</td><td class="pct">{t["actual"]:.1f}%</td></tr>'
+        for t in sorted(past, key=lambda t: -t["actual"]))
+    data = json.dumps([{k: t[k] for k in ("topic", "last", "estimate", "low", "high", "p_rise", "call", "history")} for t in f]).replace("<", r"\u003c")
+    return f'''<section id="predict">
+<div class="lede one"><div><h1>AI tutoring will probably stay the top topic in 2027</h1>
+<p class="lead">Our model gives tutoring a {100*top["p_top"]:.0f}% chance of being the largest of 14 topics in AI in education research next year. It expects most topics to stay close to their 2026 share. Feedback is leaning up. Academic integrity and privacy are likely to slip back after a strong 2026.</p></div></div>
+
+<div class="part tight"><div class="grid wide-left"><article class="panel"><h2>Predicted share of papers in 2027</h2>
+<div class="key"><span><b></b>2027 prediction</span><span><u></u>Likely range</span><span><s></s>2026 actual</span></div>
+<div class="fcs">{rows}</div><div class="scale"><span></span><i><small style="left:0">0%</small><small style="left:33.33%">6%</small><small style="left:66.67%">12%</small><small style="left:100%">18%</small></i></div>
+<p class="muted">Share of arXiv paper titles on AI in education, January–November. A title can match several topics.</p></article>
+<article class="panel"><h2 id="pName"></h2><div id="pChart"></div><p id="pText"></p>
+<p class="muted">“Likely” means at least a 70% chance of moving that way, “leaning” 60 to 70%. Anything closer to even is too close to call.</p></article></div></div>
+
+<div class="part"><h2>How far can you trust this?</h2>
+<p class="intro">We went back to nine past dates, hid everything after each one, predicted the following year for all 14 topics and compared the result with what happened. Test years overlap, so these are not {q["tests"]} independent tests.</p>
+<div class="figures"><div><strong>{q["confident_right"]} of {q["confident_calls"]}</strong><p>calls were right when the model was confident (“likely up” or “likely down”).</p></div>
+<div><strong>{sc["estimate"]["direction"]:.0f}%</strong><p>of larger moves, one point or more, were called in the right direction. A coin toss gets 50%.</p></div>
+<div><strong>{sc["estimate"]["mae"]:.2f} pts</strong><p>average miss, against {sc["repeat"]["mae"]:.2f} for simply repeating last year’s share.</p></div></div>
+<div class="grid"><article class="panel"><h3>What it would have said about 2026</h3><div class="scroll"><table><thead><tr><th>Topic</th><th>2025</th><th>Predicted</th><th>Range</th><th>Actual</th></tr></thead><tbody>{replay}</tbody></table></div></article>
+<article class="panel"><h3>What it gets wrong</h3><p>Using data only up to 2025, the model called the direction of {right} of 14 topics correctly for 2026, and {inside} landed inside the likely range. It missed the jump in tutoring.</p>
+<p><b>Most of its edge comes from ChatGPT.</b> Without that topic, repeating last year’s share does slightly better: an average miss of {sc["repeat"]["mae_no_chatgpt"]:.2f} points against {sc["estimate"]["mae_no_chatgpt"]:.2f}. Use the direction and range more than the exact number.</p>
+<p><b>It cannot see surprises.</b> No model trained on 2022 would have predicted ChatGPT’s effect in 2023. A new product or policy could do the same in 2027.</p>
+<p><b>Small topics are fragile.</b> Academic integrity had 12 titles in 2026, so a few papers can change the result.</p></article></div></div>
+<details><summary>How the model works</summary>
+<p>A state-space model tracks each topic’s underlying share from quarterly title counts since 2022. It trusts large quarters more than small ones, and learns how volatile each topic is from its own history and from the other topics. It then simulates the next year 20,000 times. The likely range holds the middle 80% of those simulations. In the backtest it held the true value {q["coverage80"]:.0f}% of the time, so it is slightly cautious.</p>
+<p>The chance of being the top topic treats topics as independent. The topic list was written with knowledge of recent years, which flatters any backtest a little. These predictions describe research papers, not how many schools or students use AI. An earlier model, trained on a wider set of titles, is kept in the ML Research Lab.</p></details>
+</section>
+<script id="predictData" type="application/json">{data}</script>
+'''
+
+
+PREDICT_JS = '''
+{const P=JSON.parse($('predictData').textContent),rows=[...document.querySelectorAll('.fc')];
+const show=name=>{const t=P.find(p=>p.topic===name),v=[...t.history,t.estimate],top=Math.max(3,Math.ceil(Math.max(t.high,...t.history)*1.12/3)*3),L=46,R=492,T=16,B=226,X=i=>L+(R-L)*i/4,Y=n=>B-n*(B-T)/top;
+ let s='<svg class="chart" viewBox="0 0 530 260" role="img" aria-label="'+t.topic+': '+t.history.map((n,i)=>(2023+i)+' '+n.toFixed(1)+'%').join(', ')+', 2027 predicted '+t.estimate.toFixed(1)+'%" font-size="14" fill="#5a5263">';
+ for(let k=0;k<4;k++)s+='<path d="M'+L+' '+Y(top*k/3)+'H'+R+'" stroke="#e7e3e8"/><text x="'+(L-8)+'" y="'+(Y(top*k/3)+5)+'" text-anchor="end">'+(top*k/3)+'%</text>';
+ for(let i=0;i<5;i++)s+='<text x="'+X(i)+'" y="250" text-anchor="middle">'+(2023+i)+'</text>';
+ s+='<path d="M'+X(3)+' '+Y(v[3])+'L'+X(4)+' '+Y(t.high)+'V'+Y(t.low)+'Z" fill="#bd1755" opacity=".13"/><polyline fill="none" stroke="#403251" stroke-width="2.5" points="'+t.history.map((n,i)=>X(i)+','+Y(n)).join(' ')+'"/><path d="M'+X(3)+' '+Y(v[3])+'L'+X(4)+' '+Y(v[4])+'" stroke="#bd1755" stroke-width="2.5" stroke-dasharray="7 5"/>';
+ v.forEach((n,i)=>s+='<circle cx="'+X(i)+'" cy="'+Y(n)+'" r="5" fill="'+(i<4?'#403251':'#bd1755')+'" stroke="white" stroke-width="2"><title>'+(2023+i)+': '+n.toFixed(1)+'%</title></circle>');
+ $('pName').textContent=t.topic;$('pChart').innerHTML=s+'</svg>';
+ const pr=Math.round(t.p_rise*100);
+ $('pText').textContent='We predict '+t.estimate.toFixed(1)+'% in 2027, and likely between '+t.low.toFixed(1)+'% and '+t.high.toFixed(1)+'%. In 2026 it was '+t.last.toFixed(1)+'%. Chance of a higher share: '+pr+'%.';
+ rows.forEach(r=>r.setAttribute('aria-pressed',r.dataset.t===name))};
+rows.forEach(r=>r.onclick=()=>{show(r.dataset.t);if(innerWidth<920)$('pName').scrollIntoView({block:'start'})});show(P[0].topic)}
+'''
+
+
 def section(a):
     topic = {t["topic"]: t for t in a["topics"]}
     ag, cg, tu = topic["Agents"], topic["ChatGPT"], topic["Tutoring"]
@@ -157,20 +223,30 @@ def section(a):
 <details><summary>How we made this outlook, and its limits</summary>
 <p><b>Research trends.</b> Titles come from Cornell’s arXiv metadata (CC0), December 2026 snapshot. We started from the {a["broad_total"]:,} titles in our original screen and kept {sum(a["totals"].values()):,} that name an education setting and are not about training AI models. We tightened the screen after reading the 2026 titles, and a few off-topic papers remain. arXiv is strong in computing and weak in classroom research, so it shows where technical research is going and not what schools do. Trends use a Cochran–Armitage test across four years, and single-year jumps a Fisher exact test. Both are corrected for the number of comparisons (Benjamini–Hochberg, 5%). Phrases were chosen because they were common in 2025 or 2026, which favours recent ones.</p>
 <p><b>Surveys.</b> They cover the UK and the US and ask different questions, so their percentages should not be compared with each other. The India curriculum details come from a November 2025 news report on the government’s plan.</p>
-<p><b>Forecasts.</b> The Forecasts tab estimates title shares for 2027 from the original, wider screen, so its percentages differ from those on this page. Those models are exploratory, and the ML Research Lab shows how often they were wrong.</p>
+<p><b>Predictions.</b> The 2027 Predictions tab uses the same titles and topics as this page.</p>
 <p><b>Judgement.</b> The opportunities and teacher skills are our reading of this evidence. They are not outputs of a model.</p></details>
 </section>
 '''
 
 
 CSS = '''
+.lede.one{grid-template-columns:minmax(0,1fr);padding:26px 0 34px}.lede.one h1{max-width:17em}.lede.one .lead{max-width:760px}.part.tight{padding-top:26px}.grid.wide-left{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}
+.fc,.scale{display:grid;grid-template-columns:172px minmax(0,1fr) 52px 122px;gap:12px;align-items:center;width:100%}.fc{border:0;border-top:1px solid #edeaec;border-radius:0;background:none;min-height:44px;padding:4px 6px;text-align:left;font-size:15px}.fc:hover{background:#fff4f8;color:var(--ink)}.fc[aria-pressed=true]{background:var(--tint)}.fc[aria-pressed=true] span{font-weight:650}
+.fc i{position:relative;height:20px;display:block}.fc u{position:absolute;top:6px;height:8px;border-radius:4px;background:#e3b3c6}.fc b{position:absolute;top:4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--focus)}.fc s{position:absolute;top:0;width:3px;height:20px;margin-left:-1.5px;background:#403251}
+.fc strong{text-align:right;font-weight:650}.fc em{font-style:normal;font-size:14px;color:var(--muted)}.fc em.up,.fc em.down{color:var(--ink);font-weight:600}.fc em.up:before{content:"↑ "}.fc em.down:before{content:"↓ "}
+.scale{padding:0 6px}.scale i{position:relative;height:20px}.scale small{position:absolute;transform:translateX(-50%);font-size:13px;color:var(--muted);font-style:normal}
+.key{display:flex;flex-wrap:wrap;gap:18px;font-size:14px;color:var(--muted);margin:12px 0 10px}.key span{display:flex;align-items:center;gap:7px}.key b{width:12px;height:12px;border-radius:50%;background:var(--focus)}.key u{width:24px;height:8px;border-radius:4px;background:#e3b3c6}.key s{width:3px;height:16px;background:#403251}
+#predict .panel h2{margin:0 0 8px}#pText{color:var(--ink)}#predict .part .panel .muted{margin-top:16px}
+@media(max-width:1000px){.grid.wide-left{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:580px){.fc,.scale{grid-template-columns:minmax(0,1fr) 50px;gap:2px 10px}.fc{padding:9px 6px}.fc span{grid-area:1/1}.fc strong{grid-area:1/2}.fc i{grid-area:2/1}.fc em{grid-area:3/1/4/3;font-size:13px}.scale span{display:none}#pName{scroll-margin-top:20px}#predict td,#predict th{font-size:12px!important;padding:9px 2px 9px 0!important}}
+
 body{color-scheme:light}
 .lede{background:white;box-shadow:0 0 0 100vmax white;clip-path:inset(0 -100vmax);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:44px;align-items:center;padding:26px 0 40px}
 .lede h1{font-size:clamp(34px,4.3vw,54px);line-height:1.06;margin:0 0 18px;max-width:none}.lede .lead{font-size:18px}.lede figure{margin:0}.lede figcaption{font-size:13px;color:var(--muted)}
 .jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}.jump a{font-size:14px;padding:9px 13px;border:1px solid #d8d4db;border-radius:7px}.jump a:hover{border-color:var(--focus)}
 .part{padding-top:46px;scroll-margin-top:12px}.part>h2{font-size:clamp(25px,2.6vw,32px);line-height:1.15;margin-bottom:14px}.intro{max-width:760px;margin-bottom:20px}.part .panel h3{font-size:19px;margin-bottom:12px}.part .panel p+p{margin-top:12px}.part .panel .muted{margin-top:14px}.part .panel p b{color:var(--ink)}
 .part a,.lede .lead a{color:var(--focus)}.wide{margin-top:14px;font-size:14px}
-.screen{font-size:15px;padding-top:22px;max-width:820px}#annual .scroll td:first-child{white-space:normal}
+.screen a{color:var(--focus)}.screen{font-size:15px;padding-top:22px;max-width:820px}#annual .scroll td:first-child,#predict .scroll td:first-child{white-space:normal}#predict .panel th{text-transform:none;letter-spacing:0;font-size:13px}
 .figures{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin:4px 0 26px}.figures>div{border-top:2px solid var(--ink);padding-top:14px}.figures strong{font-size:clamp(30px,3.6vw,44px);font-weight:600;letter-spacing:-.04em;line-height:1.1}.figures p{font-size:15px;margin-top:6px}
 .bars>div{display:grid;grid-template-columns:104px minmax(0,1fr) 44px;gap:10px;align-items:center;margin:13px 0;font-size:15px}.bars i{display:block;height:20px}.bars i b{display:block;height:20px;border-radius:0 4px 4px 0}.bars strong{text-align:right;font-weight:600}
 .opps{background:white;border:1px solid var(--border);border-radius:13px;padding:4px 28px}.opps article{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.3fr) minmax(0,1fr);gap:26px;padding:22px 0;border-bottom:1px solid var(--border)}.opps article:last-child{border:0}.opps h3{font-size:19px;line-height:1.25;margin-bottom:9px}.opps p{font-size:15px}.opps b{color:var(--ink)}
@@ -191,30 +267,32 @@ def swap(html, old, new):
 def build():
     html, records = load_inputs()
     a = json.loads((ROOT / "data" / "processed" / "outlook_analysis.json").read_text(encoding="utf-8"))
+    r = json.loads((ROOT / "data" / "processed" / "forecast_2027.json").read_text(encoding="utf-8"))
     html = swap(html, "<title>AI Ready School | AI in Education Outlook 2027</title>",
-                '<title>AI in Education Outlook 2027</title>\n'
-                '<meta name="description" content="Research trends, student adoption, AI tools, EdTech opportunities and teacher skills for 2027.">\n'
-                '<meta property="og:title" content="AI in Education Outlook 2027">\n'
-                '<meta property="og:description" content="AI tutoring now leads research on AI in education. See the trends, the evidence and what teachers need next.">\n'
+                '<title>AI in Education Predictions 2027</title>\n'
+                '<meta name="description" content="Which AI in education topics will rise or fall in 2027, with ranges, past accuracy and the trends behind them.">\n'
+                '<meta property="og:title" content="AI in Education Predictions 2027">\n'
+                '<meta property="og:description" content="Which topics will rise or fall next year? Predictions with likely ranges, tested against past years.">\n'
                 '<meta property="og:type" content="website">\n'
                 '<meta property="og:url" content="https://eshalmin-basit.github.io/mini-ml-analysis/">')
     html = swap(html, "</style></head>", CSS + "</style></head>")
     html = swap(html, '<nav><a href="#outlook" id="tabOutlook">2027 Outlook</a>',
-                '<nav><a href="#annual" id="tabAnnual">2027 Outlook</a><a href="#outlook" id="tabOutlook">Forecasts</a>')
-    html = swap(html, '<section id="forecasts">', section(a) + '<section id="forecasts" hidden>')
-    html = swap(html, "<h1>AI in Education Outlook 2027</h1>", "<h1>Research topic forecasts for 2027</h1>")
+                '<nav><a href="#predictions" id="tabPredict">2027 Predictions</a><a href="#annual" id="tabAnnual">Trends</a><a href="#outlook" id="tabOutlook" hidden>Earlier forecasts</a>')
+    html = swap(html, '<section id="forecasts">', predictions(r) + section(a).replace('<section id="annual">', '<section id="annual" hidden>') + '<section id="forecasts" hidden>')
+    html = swap(html, "<h1>AI in Education Outlook 2027</h1>", "<h1>Earlier 2027 forecasts</h1>")
     html = swap(html, "<details><summary>Data, model and limitations</summary>", '<details id="modelNotes"><summary>Data, model and limitations</summary>')
-    html = swap(html, '<div class="toolbar"><h2>Research trends</h2>', '<p class="screen">These forecasts use our original, wider title screen, which includes some papers outside education. Shares therefore differ from the 2027 Outlook tab.</p><div class="toolbar"><h2>Research trends</h2>')
+    html = swap(html, '<div class="toolbar"><h2>Research trends</h2>', '<p class="screen">This was our first model. It used a wider set of titles that included some papers outside education. For current forecasts, see <a href="#predictions">2027 Predictions</a>.</p><div class="toolbar"><h2>Research trends</h2>')
+    html = swap(html, '<div class="lab-controls"><label>Test period', '<p class="screen">This lab tests our first model, trained on a wider set of titles. The model behind the current forecasts is tested on the <a href="#predictions">2027 Predictions</a> tab.</p><div class="lab-controls"><label>Test period')
     start = html.index("function route(){")
     end = html.index("\n", start)
     html = html[:start] + '''function route(){
- const v=location.hash==='#lab'?'lab':location.hash==='#outlook'?'outlook':'annual';
- document.title={annual:'AI in Education Outlook 2027',outlook:'Research topic forecasts for 2027',lab:'ML Research Lab'}[v];
- $('annual').hidden=v!=='annual';$('forecasts').hidden=v!=='outlook';$('research').hidden=v!=='lab';
- $('modelNotes').hidden=$('importBtn').hidden=$('source').hidden=$('source').nextElementSibling.hidden=v==='annual';
- for(const [id,k] of [['tabAnnual','annual'],['tabOutlook','outlook'],['tabLab','lab']])$(id).setAttribute('aria-current',k===v?'page':'false');
+ const v={'#lab':'lab','#outlook':'outlook','#annual':'annual'}[location.hash]||'predict';
+ document.title={predict:'AI in Education Predictions 2027',annual:'AI in Education Trends',outlook:'Earlier 2027 forecasts',lab:'ML Research Lab'}[v];
+ $('predict').hidden=v!=='predict';$('annual').hidden=v!=='annual';$('forecasts').hidden=v!=='outlook';$('research').hidden=v!=='lab';
+ const old=v==='lab'||v==='outlook';$('modelNotes').hidden=$('importBtn').hidden=$('source').hidden=$('source').nextElementSibling.hidden=!old;
+ for(const [id,k] of [['tabPredict','predict'],['tabAnnual','annual'],['tabLab','lab']])$(id).setAttribute('aria-current',k===v||(k==='lab'&&v==='outlook')?'page':'false');
  window.scrollTo(0,0)}
-for(const j of document.querySelectorAll('[data-to]'))j.onclick=ev=>{ev.preventDefault();$(j.dataset.to).scrollIntoView()};''' + html[end:]
+for(const j of document.querySelectorAll('[data-to]'))j.onclick=ev=>{ev.preventDefault();$(j.dataset.to).scrollIntoView()};''' + PREDICT_JS + html[end:]
     html = swap(html, "__DATA__", json.dumps(records, ensure_ascii=True).replace("<", r"\u003c"))
     out = ROOT / "docs" / "index.html"
     out.parent.mkdir(exist_ok=True)

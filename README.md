@@ -1,6 +1,6 @@
 # mini-ml-analysis
 
-**AI in Education Outlook 2027**: research trends, student adoption, AI tools, EdTech opportunities and teacher skills.
+**Predicting trends in AI in education for 2027.** A time-series model forecasts which research topics will rise or fall, with likely ranges and a record of past accuracy. The Trends tab adds the evidence on student adoption, AI tools, EdTech opportunities and teacher skills.
 
 **Live page:** https://eshalmin-basit.github.io/mini-ml-analysis/
 
@@ -9,9 +9,10 @@
 | Path | Contents |
 |---|---|
 | `notebooks/02_annual_outlook.ipynb` | Runs the analysis and rebuilds the page |
+| `src/forecast.py` | The forecasting model, backtest and 2027 predictions |
 | `src/analysis.py` | Title screening, topic and phrase trend tests, NMF themes |
 | `src/build_page.py` | Page text, survey figures with sources, page builder |
-| `app/template.html` | Page design, forecast explorer and ML Research Lab |
+| `app/template.html` | Page design, with the first model and its ML Research Lab |
 | `docs/index.html` | The published page |
 | `data/raw/snapshots/` | Source extracts |
 | `data/processed/` | Results, and the forecasts and backtests shown on the page |
@@ -22,12 +23,24 @@
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe src\analysis.py
+.\.venv\Scripts\python.exe src\forecast.py
 .\.venv\Scripts\python.exe src\build_page.py
 ```
 
 ## Method
 
-The outlook uses 2,255 arXiv titles from January to November of 2023-2026 that name an education setting and are not about training AI models. Trends use a Cochran-Armitage test and single-year jumps a Fisher exact test, both with Benjamini-Hochberg correction at 5%. The Forecasts tab uses an earlier, wider title screen, so its shares differ.
+The model is a state-space model on quarterly title counts since 2022. It weighs each quarter by its size and learns each topic's volatility from its own history and from the other topics.
+
+| Backtest, 126 overlapping tests | This model | Repeat last year |
+|---|---|---|
+| Average miss, all topics | 1.30 points | 1.44 points |
+| Average miss without ChatGPT | 1.16 points | 1.04 points |
+| Direction of moves of 1 point or more | 65% right | - |
+| Confident calls (70% or more) | 20 of 26 right | - |
+
+Most of the gain over the simple baseline comes from ChatGPT, so use the direction and range more than the exact number.
+
+The analysis uses 2,255 arXiv titles from January to November of 2023-2026 that name an education setting and are not about training AI models. Trends use a Cochran-Armitage test and single-year jumps a Fisher exact test, both with Benjamini-Hochberg correction at 5%. The ML Research Lab keeps the first model, which used a wider title screen.
 
 arXiv titles show where technical research is heading. They do not measure what schools do.
 
