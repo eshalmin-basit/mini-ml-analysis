@@ -1,0 +1,208 @@
+{
+ "student": [
+  {
+   "activity": "Explain concepts",
+   "pct_2024": 36,
+   "pct_2025": 58,
+   "pct_2026": 61,
+   "change_24_25_pp": 22,
+   "change_25_26_pp": 3,
+   "change_24_26_pp": 25
+  },
+  {
+   "activity": "Summarise an article",
+   "pct_2024": 24,
+   "pct_2025": 47,
+   "pct_2026": 49,
+   "change_24_25_pp": 23,
+   "change_25_26_pp": 2,
+   "change_24_26_pp": 25
+  },
+  {
+   "activity": "Suggest research ideas",
+   "pct_2024": 25,
+   "pct_2025": 40,
+   "pct_2026": 40,
+   "change_24_25_pp": 15,
+   "change_25_26_pp": 0,
+   "change_24_26_pp": 15
+  },
+  {
+   "activity": "Personally edit AI text before use",
+   "pct_2024": 13,
+   "pct_2025": 25,
+   "pct_2026": 25,
+   "change_24_25_pp": 12,
+   "change_25_26_pp": 0,
+   "change_24_26_pp": 12
+  },
+  {
+   "activity": "Edit AI text with a digital tool",
+   "pct_2024": 5,
+   "pct_2025": 18,
+   "pct_2026": 17,
+   "change_24_25_pp": 13,
+   "change_25_26_pp": -1,
+   "change_24_26_pp": 12
+  },
+  {
+   "activity": "Include AI text directly",
+   "pct_2024": 3,
+   "pct_2025": 8,
+   "pct_2026": 12,
+   "change_24_25_pp": 5,
+   "change_25_26_pp": 4,
+   "change_24_26_pp": 9
+  },
+  {
+   "activity": "None of the listed activities",
+   "pct_2024": 47,
+   "pct_2025": 11,
+   "pct_2026": 6,
+   "change_24_25_pp": -36,
+   "change_25_26_pp": -5,
+   "change_24_26_pp": -41
+  }
+ ],
+ "context": [
+  {
+   "activity": "Practical Guidance",
+   "pct_2024": 26.700000000000003,
+   "pct_2025": 28.866666666666667,
+   "pct_2026": 29.433333333333334,
+   "change_24_25_pp": 2.167,
+   "change_25_26_pp": 0.567,
+   "change_24_26_pp": 2.733
+  },
+  {
+   "activity": "Writing",
+   "pct_2024": 33.56666666666667,
+   "pct_2025": 25.366666666666667,
+   "pct_2026": 21.2,
+   "change_24_25_pp": -8.2,
+   "change_25_26_pp": -4.167,
+   "change_24_26_pp": -12.367
+  },
+  {
+   "activity": "Seeking information",
+   "pct_2024": 16.633333333333333,
+   "pct_2025": 18.96666666666667,
+   "pct_2026": 20.133333333333333,
+   "change_24_25_pp": 2.333,
+   "change_25_26_pp": 1.167,
+   "change_24_26_pp": 3.5
+  },
+  {
+   "activity": "Self-expression",
+   "pct_2024": 4.3,
+   "pct_2025": 8.8,
+   "pct_2026": 9.166666666666666,
+   "change_24_25_pp": 4.5,
+   "change_25_26_pp": 0.367,
+   "change_24_26_pp": 4.867
+  },
+  {
+   "activity": "Multimedia",
+   "pct_2024": 2.6333333333333333,
+   "pct_2025": 6.733333333333333,
+   "pct_2026": 8.333333333333332,
+   "change_24_25_pp": 4.1,
+   "change_25_26_pp": 1.6,
+   "change_24_26_pp": 5.7
+  },
+  {
+   "activity": "Other/Unknown",
+   "pct_2024": 3.6,
+   "pct_2025": 5.433333333333334,
+   "pct_2026": 7.466666666666667,
+   "change_24_25_pp": 1.833,
+   "change_25_26_pp": 2.033,
+   "change_24_26_pp": 3.867
+  },
+  {
+   "activity": "Technical help",
+   "pct_2024": 12.533333333333333,
+   "pct_2025": 5.833333333333333,
+   "pct_2026": 4.3,
+   "change_24_25_pp": -6.7,
+   "change_25_26_pp": -1.533,
+   "change_24_26_pp": -8.233
+  }
+ ],
+ "actions": [
+  [
+   "Teachers",
+   "Check what students can explain unaided",
+   "61% of respondents in the 2026 HEPI edition reported using AI to explain concepts.",
+   "Ask students to identify a flaw in an AI explanation of a fraction, then solve a similar problem without AI. Compare with a lesson using a worked example of similar difficulty.",
+   "Share who solve the new problem and justify each step without help. Use the same marking guide for both lessons.",
+   "Teacher skill · checking explanations"
+  ],
+  [
+   "Teachers",
+   "Teach students how to check a summary",
+   "49% of respondents reported asking AI to summarise an article.",
+   "Give students a short article and a prepared AI summary. Ask them to link each claim to a passage and identify one missing qualification. Repeat on a fresh text a week later.",
+   "Share of unsupported claims correctly flagged, plus the share of accurate claims incorrectly rejected.",
+   "Teacher skill · checking sources"
+  ],
+  [
+   "School leaders",
+   "Make assignment rules concrete",
+   "Direct inclusion of AI text rose from 8% to 12% between the 2025 and 2026 HEPI editions. Permission depends on the task.",
+   "Show one assignment with three examples of AI help. Ask learners which examples are allowed and which need disclosure. Add a worked example to the instructions, then repeat with new scenarios.",
+   "Share of decisions that match the written policy before and after the change. Record where teachers also disagree.",
+   "School pilot · assessment guidance"
+  ],
+  [
+   "School leaders",
+   "Ask what pupils actually use",
+   "The HEPI sample covers UK undergraduates. The global message data cover adult accounts. Neither estimates pupil use at your school.",
+   "Pilot an anonymous class poll under school rules. Ask about a fixed four-week period, separate activities, and include a none option. Repeat next term with the same wording.",
+   "Report response counts, participation and each activity’s share of respondents. Keep the results separate from the UK survey.",
+   "School pilot · local evidence"
+  ],
+  [
+   "EdTech teams",
+   "Test a hint before a full answer",
+   "Explanations were the most frequently reported activity in the HEPI extract. The survey did not measure learning gains.",
+   "Prototype a tutor that asks the learner to try one step before showing a hint. Compare it with a worked example on matched questions, with teacher supervision.",
+   "Compare independent performance on a new question the following week. Track completion time as a secondary measure.",
+   "Product idea · guided tutoring"
+  ],
+  [
+   "EdTech teams",
+   "Give teachers a useful next question",
+   "Learning analytics appeared in 27 of 1,174 screened titles in 2026. Title frequency cannot establish demand.",
+   "Show teachers a mock report on a fictional class. Compare a list of scores with a view showing the most common error and a suggested follow-up question.",
+   "Measure time to pick a relevant follow-up and have another teacher rate its fit. Ask whether the report would change tomorrow’s lesson.",
+   "Product idea · learning analytics"
+  ]
+ ],
+ "extra": [
+  {
+   "topic": "Learning analytics",
+   "hist": [
+    3.3846153846153846,
+    3.1523642732049035,
+    2.0719738276990185,
+    2.299829642248722
+   ],
+   "repeat": 2.299829642248722,
+   "blend": 2.1859017349738705,
+   "no_asia": 2.1859017349738705
+  },
+  {
+   "topic": "Academic integrity",
+   "hist": [
+    0.0,
+    0.5253940455341506,
+    0.21810250817884405,
+    0.7666098807495741
+   ],
+   "repeat": 0.7666098807495741,
+   "blend": 0.4923561944642091,
+   "no_asia": 0.4923561944642091
+  }
+ ]
+}

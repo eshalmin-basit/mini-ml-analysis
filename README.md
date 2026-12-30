@@ -1,6 +1,6 @@
 # mini-ml-analysis
 
-**Predicting trends in AI in education for 2027.** A time-series model forecasts which research topics will rise or fall, with likely ranges and a record of past accuracy. The Trends tab adds the evidence on student adoption, AI tools, EdTech opportunities and teacher skills.
+**Predicting trends in AI in education for 2027.** A time-series model forecasts which research topics will rise or fall, with likely ranges and a record of past accuracy. The other tabs cover research trends, how students use AI, EdTech opportunities, teacher skills and classroom pilots to try.
 
 **Live page:** https://eshalmin-basit.github.io/mini-ml-analysis/
 
@@ -14,6 +14,7 @@
 | `src/build_page.py` | Page text, survey figures with sources, page builder |
 | `app/template.html` | Page design, with the first model and its ML Research Lab |
 | `docs/index.html` | The published page |
+| `data/scorecard_2027.csv` | The saved 2027 predictions, to score after November 2027 |
 | `data/raw/snapshots/` | Source extracts |
 | `data/processed/` | Results, and the forecasts and backtests shown on the page |
 
@@ -41,6 +42,8 @@ The model is a state-space model on quarterly title counts since 2022. It weighs
 Most of the gain over the simple baseline comes from ChatGPT, so use the direction and range more than the exact number.
 
 The analysis uses 2,255 arXiv titles from January to November of 2023-2026 that name an education setting and are not about training AI models. Trends use a Cochran-Armitage test and single-year jumps a Fisher exact test, both with Benjamini-Hochberg correction at 5%. The ML Research Lab keeps the first model, which used a wider title screen.
+
+After November 2027, fill in `actual_2027` in the scorecard and run `forecast.score_2027()`. The saved predictions are never overwritten.
 
 arXiv titles show where technical research is heading. They do not measure what schools do.
 

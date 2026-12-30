@@ -149,6 +149,38 @@ def scores(b):
     return pd.DataFrame(rows), summary
 
 
+def scorecard(result):
+    """Save the 2027 predictions once. An existing file is never overwritten, so they stay locked."""
+    path = analysis.ROOT / "data" / "scorecard_2027.csv"
+    if path.exists():
+        return path
+    now = pd.DataFrame(result["forecast"])[["topic", "last", "estimate", "low", "high", "call"]]
+    now.insert(0, "model", "current")
+    first = json.loads((analysis.OUT / "model03_records.json").read_text(encoding="utf-8"))["forecast_2027.csv"]
+    first += json.loads((analysis.OUT / "student_use_and_pilots.json").read_text(encoding="utf-8"))["extra"]
+    old = pd.DataFrame([{"model": "first", "topic": r["topic"], "last": float(r["repeat"]), "estimate": float(r["blend"])} for r in first])
+    t = pd.concat([now, old]).rename(columns={"last": "share_2026", "estimate": "predicted_2027"})
+    t["actual_2027"] = np.nan
+    t.round(4).to_csv(path, index=False)
+    return path
+
+
+def score_2027():
+    """Compare filled-in actual_2027 shares with the saved predictions and with repeating 2026.
+
+    Each model has its own title screen, so measure actual_2027 with the matching screen.
+    """
+    t = pd.read_csv(analysis.ROOT / "data" / "scorecard_2027.csv")
+    done = t.dropna(subset=["actual_2027"])
+    print(f"{len(done)} of {len(t)} outcomes available")
+    if done.empty:
+        return done
+    if not done.actual_2027.between(0, 100).all():
+        raise ValueError("actual_2027 must be a percentage from 0 to 100")
+    done = done.assign(model_miss=(done.predicted_2027 - done.actual_2027).abs(), repeat_miss=(done.share_2026 - done.actual_2027).abs())
+    return done.groupby("model")[["model_miss", "repeat_miss"]].mean()
+
+
 def run():
     topics, c, n = load()
     years = c.reshape(len(c), -1, 4).sum(2) / n.reshape(-1, 4).sum(1) * 100
@@ -166,6 +198,7 @@ def run():
     (analysis.OUT / "forecast_2027.json").write_text(json.dumps(result, indent=1), encoding="utf-8")
     f.drop(columns="history").to_csv(analysis.OUT / "forecast_2027.csv", index=False)
     b.to_csv(analysis.OUT / "forecast_backtest.csv", index=False)
+    scorecard(result)
     return result
 
 

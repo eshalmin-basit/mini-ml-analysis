@@ -1,19 +1,18 @@
 """Add the annual outlook to the AI Ready School page and write docs/index.html.
 
-The page template and Model 03 records come from the original notebook. They are saved once
-into app/template.html and data/processed/model03_records.json, then reused.
+The page template, first-model records, student use tables and pilot ideas come from the final
+notebook. They are saved once into app/ and data/processed/, then reused.
 """
 import ast
-import csv
 import json
 from html import escape as e
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTEBOOK = Path.home() / "Downloads" / "aireadyschool.ipynb"
-EXPORT = Path.home() / "EduForesight_exports" / "20261230_173532_020765"
+NOTEBOOK = Path.home() / "Downloads" / "aireadyschool (1).ipynb"
 TEMPLATE = ROOT / "app" / "template.html"
 RECORDS = ROOT / "data" / "processed" / "model03_records.json"
+EXTENSION = ROOT / "data" / "processed" / "student_use_and_pilots.json"
 Y = [2023, 2024, 2025, 2026]
 
 PEW25 = "https://www.pewresearch.org/internet/2025/12/09/teens-social-media-and-ai-chatbots-2025/"
@@ -24,6 +23,7 @@ EDWEEK = "https://edweek.org/technology/more-schools-are-providing-ai-training-f
 HEPI = "https://www.hepi.ac.uk/reports/student-generative-ai-survey-2026/"
 INDIA = "https://techwireasia.com/2025/11/india-ai-curriculum-schools-2026/"
 UNESCO = "https://www.uoc.edu/en/blogs/unesco-chair/read-now-unesco-ai-competency-framework-for-teachers"
+SCORECARD = "https://github.com/eshalmin-basit/mini-ml-analysis/blob/main/data/scorecard_2027.csv"
 SIGNALS = "https://openai.com/signals/data-download/"
 
 # Pew topline, question TCHATSPEC, based on all 1,458 US teens. Several answers allowed.
@@ -35,15 +35,18 @@ def link(url, text):
 
 
 def load_inputs():
-    if not TEMPLATE.exists():
-        nb = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-        src = next(s for s in ("".join(c["source"]) for c in nb["cells"]) if s.startswith("template = r'''<!doctype"))
-        TEMPLATE.write_text(ast.literal_eval(src.split("=", 1)[1].strip()), encoding="utf-8")
-    if not RECORDS.exists():
-        names = ["backtest_2024_2026.csv", "error_by_topic.csv", "forecast_2027.csv"]
-        RECORDS.write_text(json.dumps({n: list(csv.DictReader((EXPORT / n).open(encoding="utf-8-sig", newline="")))
-                                       for n in names}), encoding="utf-8")
-    return TEMPLATE.read_text(encoding="utf-8"), json.loads(RECORDS.read_text(encoding="utf-8"))
+    if not all(p.exists() for p in (TEMPLATE, RECORDS, EXTENSION)):
+        cells = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
+        src = next(c for c in ("".join(c["source"]) for c in cells) if "outlook07_html = " in c)
+        html = next(n.value.value for n in ast.parse(src).body
+                    if isinstance(n, ast.Assign) and n.targets[0].id == "outlook07_html")
+        for tag, path, mark in [("records", RECORDS, "__DATA__"), ("extension", EXTENSION, "__EXTENSION__")]:
+            start = html.index(">", html.index(f'id="{tag}"')) + 1
+            end = html.index("</script>", start)
+            path.write_text(json.dumps(json.loads(html[start:end]), indent=1, ensure_ascii=False), encoding="utf-8")
+            html = html[:start] + mark + html[end:]
+        TEMPLATE.write_text(html, encoding="utf-8")
+    return [TEMPLATE.read_text(encoding="utf-8")] + [json.loads(p.read_text(encoding="utf-8")) for p in (RECORDS, EXTENSION)]
 
 
 def line_chart(series, top, label):
@@ -110,7 +113,8 @@ def predictions(r):
 <article class="panel"><h3>What it gets wrong</h3><p>Using data only up to 2025, the model called the direction of {right} of 14 topics correctly for 2026, and {inside} landed inside the likely range. It missed the jump in tutoring.</p>
 <p><b>Most of its edge comes from ChatGPT.</b> Without that topic, repeating last year’s share does slightly better: an average miss of {sc["repeat"]["mae_no_chatgpt"]:.2f} points against {sc["estimate"]["mae_no_chatgpt"]:.2f}. Use the direction and range more than the exact number.</p>
 <p><b>It cannot see surprises.</b> No model trained on 2022 would have predicted ChatGPT’s effect in 2023. A new product or policy could do the same in 2027.</p>
-<p><b>Small topics are fragile.</b> Academic integrity had 12 titles in 2026, so a few papers can change the result.</p></article></div></div>
+<p><b>Small topics are fragile.</b> Academic integrity had 12 titles in 2026, so a few papers can change the result.</p>
+<p><b>We can check it next year.</b> Every 2027 prediction is saved in a {link(SCORECARD, "public scorecard")}, with space for the real figures.</p></article></div></div>
 <details><summary>How the model works</summary>
 <p>A state-space model tracks each topic’s underlying share from quarterly title counts since 2022. It trusts large quarters more than small ones, and learns how volatile each topic is from its own history and from the other topics. It then simulates the next year 20,000 times. The likely range holds the middle 80% of those simulations. In the backtest it held the true value {q["coverage80"]:.0f}% of the time, so it is slightly cautious.</p>
 <p>The chance of being the top topic treats topics as independent. The topic list was written with knowledge of recent years, which flatters any backtest a little. These predictions describe research papers, not how many schools or students use AI. An earlier model, trained on a wider set of titles, is kept in the ML Research Lab.</p></details>
@@ -204,7 +208,7 @@ def section(a):
 <div class="figures"><div><strong>{h[2024]["none_pct"]}% → {h[2026]["none_pct"]}%</strong><p>UK undergraduates reporting none of the listed AI uses, 2024 to 2026. {link(HEPI, "HEPI and Kortext")}</p></div>
 <div><strong>54%</strong><p>US teens who have used chatbots for schoolwork, autumn 2025. {link(PEW26, "Pew Research Center")}</p></div>
 <div><strong>53%</strong><p>US English, maths and science teachers who used AI for school in 2025. {link(RAND_USE, "RAND")}</p></div></div>
-<div class="grid"><article class="panel"><h3>How UK undergraduates use AI</h3><div class="scroll"><table><thead><tr><th>Use</th><th>2024</th><th>2025</th><th>2026</th></tr></thead><tbody>{use_rows}</tbody></table></div><p class="muted">Several answers allowed. Each edition surveyed a different group of students.</p></article>
+<div class="grid"><article class="panel"><h3>How UK undergraduates use AI</h3><div class="scroll"><table><thead><tr><th>Use</th><th>2024</th><th>2025</th><th>2026</th></tr></thead><tbody>{use_rows}</tbody></table></div><p class="muted">Several answers allowed. Each edition surveyed a different group of students. <a href="#usage">See every activity</a></p></article>
 <article class="panel"><h3>What this means</h3><p>Most of the growth came between 2024 and 2025. Since then the main uses have levelled off, but putting AI text straight into work rose from {h[2025]["direct_inclusion_pct"]}% to {h[2026]["direct_inclusion_pct"]}%.</p><p>Heavy reliance is still unusual. One in ten US teens do all or most of their schoolwork with a chatbot’s help.</p><p>Among everyone who uses ChatGPT worldwide, not only students, writing fell from {sig0["Writing"]:.0f}% to {sig1["Writing"]:.0f}% of messages between July 2024 and September 2026, while seeking information rose from {sig0["Seeking information"]:.0f}% to {sig1["Seeking information"]:.0f}%. {link(SIGNALS, "OpenAI Signals")}</p></article></div></div>
 
 <div class="part" id="s-tools"><h2>AI tools: ChatGPT leads by more than two to one</h2>
@@ -216,7 +220,7 @@ def section(a):
 <div class="opps">{opp}</div></div>
 
 <div class="part" id="s-skills"><h2>Teacher skills: five to build in 2027</h2>
-<p class="intro">Our recommendations, matched to the five areas of {link(UNESCO, "UNESCO’s AI competency framework for teachers")}.</p>
+<p class="intro">For classroom experiments to go with these, see <a href="#actions">What to try</a>. Our recommendations are matched to the five areas of {link(UNESCO, "UNESCO’s AI competency framework for teachers")}.</p>
 <article class="panel"><table class="skills"><thead><tr><th>Skill and UNESCO area</th><th>Why now</th><th>A first step</th></tr></thead><tbody>{skill}</tbody></table></article>
 <p class="muted wide">Training access is uneven. In autumn 2024, 67% of low-poverty US districts had trained teachers on AI, against 39% of high-poverty districts. {link(RAND_PD, "RAND")}</p></div>
 
@@ -230,6 +234,9 @@ def section(a):
 
 
 CSS = '''
+header nav{flex-wrap:wrap}.intro a,.muted a{color:var(--focus)}
+@media(max-width:760px){header nav{gap:0 18px;justify-content:flex-start}}
+@media(max-width:460px){header nav{display:flex}header nav a{text-align:left}}
 .lede.one{grid-template-columns:minmax(0,1fr);padding:26px 0 34px}.lede.one h1{max-width:17em}.lede.one .lead{max-width:760px}.part.tight{padding-top:26px}.grid.wide-left{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start}
 .fc,.scale{display:grid;grid-template-columns:172px minmax(0,1fr) 52px 122px;gap:12px;align-items:center;width:100%}.fc{border:0;border-top:1px solid #edeaec;border-radius:0;background:none;min-height:44px;padding:4px 6px;text-align:left;font-size:15px}.fc:hover{background:#fff4f8;color:var(--ink)}.fc[aria-pressed=true]{background:var(--tint)}.fc[aria-pressed=true] span{font-weight:650}
 .fc i{position:relative;height:20px;display:block}.fc u{position:absolute;top:6px;height:8px;border-radius:4px;background:#e3b3c6}.fc b{position:absolute;top:4px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:var(--focus)}.fc s{position:absolute;top:0;width:3px;height:20px;margin-left:-1.5px;background:#403251}
@@ -265,7 +272,7 @@ def swap(html, old, new):
 
 
 def build():
-    html, records = load_inputs()
+    html, records, extension = load_inputs()
     a = json.loads((ROOT / "data" / "processed" / "outlook_analysis.json").read_text(encoding="utf-8"))
     r = json.loads((ROOT / "data" / "processed" / "forecast_2027.json").read_text(encoding="utf-8"))
     html = swap(html, "<title>AI Ready School | AI in Education Outlook 2027</title>",
@@ -276,23 +283,29 @@ def build():
                 '<meta property="og:type" content="website">\n'
                 '<meta property="og:url" content="https://eshalmin-basit.github.io/mini-ml-analysis/">')
     html = swap(html, "</style></head>", CSS + "</style></head>")
-    html = swap(html, '<nav><a href="#outlook" id="tabOutlook">2027 Outlook</a>',
-                '<nav><a href="#predictions" id="tabPredict">2027 Predictions</a><a href="#annual" id="tabAnnual">Trends</a><a href="#outlook" id="tabOutlook" hidden>Earlier forecasts</a>')
+    html = swap(html, '<nav><a href="#outlook" id="tabOutlook">2027 Outlook</a><a href="#lab" id="tabLab">ML Research Lab</a><a href="#usage">Student use</a><a href="#actions">What to try</a></nav>',
+                '<nav><a href="#predictions">2027 Predictions</a><a href="#annual">Trends</a><a href="#usage">Student use</a><a href="#actions">What to try</a><a href="#lab">ML Research Lab</a></nav>')
     html = swap(html, '<section id="forecasts">', predictions(r) + section(a).replace('<section id="annual">', '<section id="annual" hidden>') + '<section id="forecasts" hidden>')
     html = swap(html, "<h1>AI in Education Outlook 2027</h1>", "<h1>Earlier 2027 forecasts</h1>")
-    html = swap(html, "<details><summary>Data, model and limitations</summary>", '<details id="modelNotes"><summary>Data, model and limitations</summary>')
     html = swap(html, '<div class="toolbar"><h2>Research trends</h2>', '<p class="screen">This was our first model. It used a wider set of titles that included some papers outside education. For current forecasts, see <a href="#predictions">2027 Predictions</a>.</p><div class="toolbar"><h2>Research trends</h2>')
     html = swap(html, '<div class="lab-controls"><label>Test period', '<p class="screen">This lab tests our first model, trained on a wider set of titles. The model behind the current forecasts is tested on the <a href="#predictions">2027 Predictions</a> tab.</p><div class="lab-controls"><label>Test period')
-    start = html.index("function route(){")
-    end = html.index("\n", start)
-    html = html[:start] + '''function route(){
- const v={'#lab':'lab','#outlook':'outlook','#annual':'annual'}[location.hash]||'predict';
- document.title={predict:'AI in Education Predictions 2027',annual:'AI in Education Trends',outlook:'Earlier 2027 forecasts',lab:'ML Research Lab'}[v];
- $('predict').hidden=v!=='predict';$('annual').hidden=v!=='annual';$('forecasts').hidden=v!=='outlook';$('research').hidden=v!=='lab';
- const old=v==='lab'||v==='outlook';$('modelNotes').hidden=$('importBtn').hidden=$('source').hidden=$('source').nextElementSibling.hidden=!old;
- for(const [id,k] of [['tabPredict','predict'],['tabAnnual','annual'],['tabLab','lab']])$(id).setAttribute('aria-current',k===v||(k==='lab'&&v==='outlook')?'page':'false');
- window.scrollTo(0,0)}
+    # The pilot ideas quote the first model's wider sample, so use the current one.
+    la = next(t for t in a["topics"] if t["topic"] == "Learning analytics")
+    idea = next(x for x in extension["actions"] if "27 of 1,174 screened titles" in x[2])
+    idea[2] = idea[2].replace("27 of 1,174 screened titles", f'{la["n2026"]} of {a["totals"]["2026"]:,} paper titles')
+    start = html.index("const destinations=")
+    end = html.index("function choose(", start)
+    html = html[:start] + '''const destinations={predictions:['predict','AI in Education Predictions 2027'],annual:['annual','AI in Education Trends'],usage:['evidence','How students use AI'],actions:['pilots','What to try in 2027'],lab:['research','ML Research Lab'],outlook:['forecasts','Earlier 2027 forecasts']};
+function route(){
+ const h=location.hash.slice(1),key=Object.keys(destinations).includes(h)?h:'predictions',old=key==='lab'||key==='outlook';
+ document.title=destinations[key][1];
+ for(const [k,[id]] of Object.entries(destinations))$(id).hidden=k!==key;
+ for(const l of document.querySelectorAll('header nav a')){const k=l.hash.slice(1);l.setAttribute('aria-current',k===key||(k==='lab'&&old)?'page':'false')}
+ $('methodInfo').hidden=$('importBtn').hidden=$('source').hidden=$('source').nextElementSibling.hidden=!old;
+ window.scrollTo(0,0)
+}
 for(const j of document.querySelectorAll('[data-to]'))j.onclick=ev=>{ev.preventDefault();$(j.dataset.to).scrollIntoView()};''' + PREDICT_JS + html[end:]
+    html = swap(html, "__EXTENSION__", json.dumps(extension, ensure_ascii=True).replace("<", r"\u003c"))
     html = swap(html, "__DATA__", json.dumps(records, ensure_ascii=True).replace("<", r"\u003c"))
     out = ROOT / "docs" / "index.html"
     out.parent.mkdir(exist_ok=True)
