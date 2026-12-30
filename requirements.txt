@@ -1,0 +1,8 @@
+requests
+pandas
+scipy
+scikit-learn
+jupyter
+ipykernel
+tqdm
+python-dotenv

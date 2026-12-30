@@ -1,0 +1,11 @@
+.venv/
+.claude/
+.vscode/
+.env
+__pycache__/
+.ipynb_checkpoints/
+# Not used by the outlook. india.csv.gz is licensed for non-commercial use only.
+data/raw/SOURCES.md
+data/raw/snapshots/india.csv.gz
+data/raw/snapshots/asia.csv.gz
+data/raw/snapshots/extra.csv.gz
